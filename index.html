@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Lápices</title>
+<style>
+/* ── RESET & BASE ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #F7F6F3;
+  --surface: #FFFFFF;
+  --border: #E2E0DA;
+  --border-strong: #C8C5BC;
+  --text: #1A1917;
+  --text-muted: #6B6860;
+  --text-hint: #A09D96;
+  --accent: #1A6B4A;
+  --accent-light: #E8F5EE;
+  --accent-mid: #2D9968;
+  --danger: #C0392B;
+  --danger-light: #FDEDEB;
+  --warn: #B7791F;
+  --warn-light: #FEFCE8;
+  --info: #1A5276;
+  --info-light: #EBF5FB;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.10);
+  font-size: 15px;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.6; }
+input, select, textarea, button { font-family: inherit; font-size: 14px; }
+button { cursor: pointer; }
+a { color: var(--accent); text-decoration: none; }
+
+/* ── LAYOUT ── */
+.app { max-width: 900px; margin: 0 auto; padding: 0 16px 60px; }
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ── TOP BAR ── */
+.topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; }
+.topbar-brand { display: flex; align-items: center; gap: 10px; }
+.topbar-icon { width: 32px; height: 32px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.topbar-icon svg { width: 18px; height: 18px; fill: #fff; }
+.topbar-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.topbar-sub { font-size: 12px; color: var(--text-muted); }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.topbar-user { font-size: 13px; color: var(--text-muted); }
+.btn-logout { font-size: 12px; color: var(--text-muted); background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 10px; }
+.btn-logout:hover { border-color: var(--border-strong); color: var(--text); }
+
+/* ── TABS ── */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin: 24px 0 20px; }
+.tab { padding: 8px 18px; font-size: 13px; color: var(--text-muted); background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s; font-weight: 500; }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover:not(.active) { color: var(--text); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── LOGIN ── */
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); padding: 24px; }
+.login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 40px 36px; width: 100%; max-width: 420px; box-shadow: var(--shadow-md); }
+.login-logo { width: 52px; height: 52px; background: var(--accent); border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; }
+.login-logo svg { width: 28px; height: 28px; fill: #fff; }
+.login-title { font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 6px; }
+.login-sub { font-size: 13px; color: var(--text-muted); text-align: center; margin-bottom: 28px; }
+.login-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+.login-input { width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 18px; letter-spacing: 0.15em; text-align: center; font-weight: 600; transition: border-color 0.15s; background: var(--bg); }
+.login-input:focus { outline: none; border-color: var(--accent); background: #fff; }
+.login-input.error { border-color: var(--danger); }
+.login-error { font-size: 13px; color: var(--danger); margin-top: 8px; text-align: center; min-height: 20px; }
+.btn-primary { width: 100%; padding: 13px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-size: 15px; font-weight: 600; margin-top: 20px; transition: background 0.15s, transform 0.1s; }
+.btn-primary:hover { background: #155a3d; }
+.btn-primary:active { transform: scale(0.98); }
+.btn-primary:disabled { background: var(--text-hint); cursor: not-allowed; }
+.loading-dots::after { content: ''; animation: dots 1.2s steps(4, end) infinite; }
+@keyframes dots { 0%,20%{content:'.'} 40%{content:'..'} 60%,80%{content:'...'} 100%{content:''} }
+
+/* ── CARDS ── */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.card-title { font-size: 14px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+/* ── METRICS GRID ── */
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.metric-val { font-size: 28px; font-weight: 700; line-height: 1; }
+.metric-lbl { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.metric.green .metric-val { color: var(--accent); }
+.metric.red .metric-val { color: var(--danger); }
+.metric.warn .metric-val { color: var(--warn); }
+
+/* ── BADGES ── */
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px; }
+.badge-ok { background: var(--accent-light); color: #155a3d; }
+.badge-err { background: var(--danger-light); color: #922b21; }
+.badge-warn { background: var(--warn-light); color: #7d5a0e; }
+.badge-pending { background: #F1EFE8; color: #5a5750; }
+.badge-info { background: var(--info-light); color: var(--info); }
+
+/* ── FORM ELEMENTS ── */
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+.field input, .field select, .field textarea { width: 100%; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; transition: border-color 0.15s; background: var(--surface); color: var(--text); }
+.field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+.field input.invalid { border-color: var(--danger); }
+.field input.valid { border-color: var(--accent-mid); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+/* ── EMP VALIDATION ── */
+.emp-wrap { display: flex; align-items: center; gap: 8px; }
+.emp-wrap input { flex: 1; }
+.emp-status { font-size: 12px; font-weight: 600; min-width: 90px; }
+.emp-status.ok { color: var(--accent); }
+.emp-status.err { color: var(--danger); }
+.emp-status.empty { color: var(--text-hint); }
+
+/* ── LÁPIZ ITEM ── */
+.lapiz-item { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; transition: border-color 0.2s; }
+.lapiz-item.changed { border-color: var(--warn); }
+.lapiz-item.baja { border-color: var(--danger); opacity: 0.7; }
+.lapiz-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--bg); cursor: pointer; user-select: none; }
+.lapiz-header:hover { background: #EFEDE8; }
+.lapiz-mat { font-family: 'SF Mono', 'Fira Mono', monospace; font-size: 14px; font-weight: 700; color: var(--text); }
+.lapiz-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.lapiz-body { padding: 16px; border-top: 1px solid var(--border); display: none; }
+.lapiz-body.open { display: block; }
+.lapiz-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.btn-sm { font-size: 12px; padding: 5px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 500; transition: all 0.15s; }
+.btn-sm:hover { border-color: var(--border-strong); }
+.btn-sm.danger { border-color: #e8a5a0; color: var(--danger); background: var(--danger-light); }
+.btn-sm.danger:hover { background: #f9d6d4; }
+.btn-sm.accent { border-color: #7ecfb0; color: var(--accent); background: var(--accent-light); }
+
+/* ── CHEVRON ── */
+.chevron { width: 18px; height: 18px; color: var(--text-hint); transition: transform 0.2s; flex-shrink: 0; }
+.chevron.open { transform: rotate(180deg); }
+
+/* ── PROGRESS BAR ── */
+.progress-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.4s ease; }
+
+/* ── TABLE ── */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--bg); }
+.mono { font-family: 'SF Mono', 'Fira Mono', monospace; font-size: 12px; }
+
+/* ── ALERTS ── */
+.alert { border-radius: var(--radius-sm); padding: 12px 14px; font-size: 13px; margin-bottom: 14px; display: flex; align-items: flex-start; gap: 10px; }
+.alert svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+.alert-success { background: var(--accent-light); color: #155a3d; border-left: 3px solid var(--accent); }
+.alert-error { background: var(--danger-light); color: #922b21; border-left: 3px solid var(--danger); }
+.alert-info { background: var(--info-light); color: var(--info); border-left: 3px solid #2980b9; }
+.alert-warn { background: var(--warn-light); color: #7d5a0e; border-left: 3px solid #d4a017; }
+.hidden { display: none !important; }
+
+/* ── SEMÁFORO DOT ── */
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; flex-shrink: 0; }
+.dot-green { background: var(--accent-mid); }
+.dot-red { background: var(--danger); }
+.dot-amber { background: #EF9F27; }
+
+/* ── SEARCH ── */
+.search-input { width: 100%; padding: 9px 12px 9px 36px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23A09D96' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m14 14-3-3'/%3E%3C/svg%3E") no-repeat 10px center; }
+.search-input:focus { outline: none; border-color: var(--accent); background-color: #fff; }
+
+/* ── EMPTY STATE ── */
+.empty { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+.empty-icon { font-size: 36px; margin-bottom: 10px; opacity: 0.4; }
+.empty p { font-size: 14px; }
+
+/* ── MODAL ── */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 16px; }
+.modal-overlay.hidden { display: none; }
+.modal { background: var(--surface); border-radius: 14px; padding: 28px; width: 100%; max-width: 480px; box-shadow: var(--shadow-md); max-height: 90vh; overflow-y: auto; }
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 18px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+.btn-cancel { padding: 9px 18px; background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-muted); font-size: 14px; }
+.btn-cancel:hover { border-color: var(--border-strong); color: var(--text); }
+.btn-confirm { padding: 9px 20px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; }
+.btn-confirm:hover { background: #155a3d; }
+.btn-danger-confirm { padding: 9px 20px; background: var(--danger); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; }
+
+/* ── SPINNER ── */
+.spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── SERVICE HEADER ── */
+.service-header { background: var(--accent); color: #fff; padding: 20px 24px; margin: 0 -16px 24px; }
+.service-name { font-size: 20px; font-weight: 700; }
+.service-meta { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+.service-cycle { display: inline-block; background: rgba(255,255,255,0.2); border-radius: 20px; padding: 3px 12px; font-size: 12px; font-weight: 600; margin-top: 8px; }
+
+/* ── REPORT SENT ── */
+.sent-screen { text-align: center; padding: 60px 20px; }
+.sent-icon { width: 72px; height: 72px; background: var(--accent-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; }
+.sent-icon svg { width: 36px; height: 36px; fill: var(--accent); }
+.sent-title { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+.sent-sub { font-size: 14px; color: var(--text-muted); }
+
+/* ── STICKY SUBMIT ── */
+.sticky-bar { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 14px 0; margin-top: 20px; }
+.sticky-bar .btn-primary { max-width: 320px; margin: 0 auto; display: block; }
+
+/* ── SECTION LABEL ── */
+.section-lbl { font-size: 11px; font-weight: 700; color: var(--text-hint); text-transform: uppercase; letter-spacing: 0.06em; margin: 20px 0 10px; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 600px) {
+  .field-row, .field-row-3 { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .topbar-sub { display: none; }
+}
+
+/* ── TOAST ── */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 500; z-index: 300; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; }
+
+/* ── NUEVO LÁPIZ FORM ── */
+.new-lapiz-form { background: var(--accent-light); border: 1.5px dashed var(--accent-mid); border-radius: var(--radius); padding: 18px; margin-top: 16px; }
+.new-lapiz-title { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MODAL -->
+<div class="modal-overlay hidden" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Confirmar acción</div>
+    <div id="modal-body"></div>
+    <div class="modal-actions" id="modal-actions"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PANTALLA: LOGIN
+════════════════════════════════════════ -->
+<div class="screen active" id="screen-login">
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="login-logo">
+        <svg viewBox="0 0 24 24"><path d="M3 17v2h18v-2H3zm2-6v4h2v-4H5zm5-4v8h2V7h-2zm5 2v6h2V9h-2z"/></svg>
+      </div>
+      <h1 class="login-title">Control de lápices</h1>
+      <p class="login-sub">Ingresa tu número de empleado para continuar</p>
+      <label class="login-label" for="login-num">Número de empleado</label>
+      <input class="login-input" type="text" id="login-num" maxlength="6" placeholder="000000" inputmode="numeric" autocomplete="off">
+      <p class="login-error" id="login-error"></p>
+      <button class="btn-primary" id="btn-login" onclick="doLogin()">Entrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     TOPBAR (oculta hasta login)
+════════════════════════════════════════ -->
+<div id="topbar" class="topbar hidden">
+  <div class="topbar-brand">
+    <div class="topbar-icon">
+      <svg viewBox="0 0 24 24"><path d="M3 17v2h18v-2H3zm2-6v4h2v-4H5zm5-4v8h2V7h-2zm5 2v6h2V9h-2z"/></svg>
+    </div>
+    <div>
+      <div class="topbar-title">Control de lápices</div>
+      <div class="topbar-sub" id="tb-cycle">Cargando ciclo...</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="topbar-user" id="tb-user"></span>
+    <button class="btn-logout" onclick="doLogout()">Salir</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PANTALLA: SERVICIO
+════════════════════════════════════════ -->
+<div class="screen" id="screen-servicio">
+  <div class="service-header">
+    <div class="service-name" id="svc-name">Servicio</div>
+    <div class="service-meta" id="svc-meta"></div>
+    <span class="service-cycle" id="svc-cycle">Ciclo activo</span>
+  </div>
+  <div class="app">
+    <!-- Ya reportó -->
+    <div id="ya-reporto-msg" class="hidden">
+      <div class="sent-screen">
+        <div class="sent-icon"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div>
+        <div class="sent-title">Ya enviaste tu reporte este mes</div>
+        <div class="sent-sub">Tu reporte fue recibido correctamente. No es necesario enviarlo de nuevo.</div>
+      </div>
+    </div>
+
+    <!-- Formulario de reporte -->
+    <div id="reporte-form">
+      <div class="alert alert-info">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+        Revisa y actualiza la información de cada lápiz. Solo ves los lápices de tu servicio.
+      </div>
+
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:16px;">
+        <span id="progress-txt">0 de 0 revisados</span>
+        <span id="progress-pct">0%</span>
+      </div>
+
+      <div id="lapices-container">
+        <div class="empty"><div class="empty-icon">📋</div><p>Cargando tus lápices<span class="loading-dots"></span></p></div>
+      </div>
+
+      <!-- Agregar lápiz nuevo -->
+      <div class="section-lbl">¿Tienes un lápiz que no aparece en la lista?</div>
+      <div id="nuevo-lapiz-toggle">
+        <button class="btn-sm accent" onclick="toggleNuevoLapiz()" style="width:100%; padding:10px;">+ Agregar lápiz no registrado</button>
+      </div>
+      <div class="new-lapiz-form hidden" id="nuevo-lapiz-form">
+        <div class="new-lapiz-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          Nuevo lápiz — quedará pendiente de validación
+        </div>
+        <div class="field"><label>Matrícula</label><input type="text" id="nl-mat" placeholder="LAP-00000" maxlength="9" oninput="validateMatricula(this)"></div>
+        <div class="field-row">
+          <div class="field"><label>Cargadores</label><input type="number" id="nl-cargadores" min="0" value="0"></div>
+          <div class="field"><label>Cartuchos</label><input type="number" id="nl-cartuchos" min="0" value="0"></div>
+        </div>
+        <div class="section-lbl">Empleados responsables</div>
+        <div class="field">
+          <label>Empleado A</label>
+          <div class="emp-wrap"><input type="text" id="nl-empA" maxlength="6" inputmode="numeric" oninput="validateEmpField(this,'nl-statA')"><span class="emp-status empty" id="nl-statA">—</span></div>
+        </div>
+        <div class="field">
+          <label>Empleado B (opcional)</label>
+          <div class="emp-wrap"><input type="text" id="nl-empB" maxlength="6" inputmode="numeric" oninput="validateEmpField(this,'nl-statB')"><span class="emp-status empty" id="nl-statB">—</span></div>
+        </div>
+        <div class="field">
+          <label>Empleado C (opcional)</label>
+          <div class="emp-wrap"><input type="text" id="nl-empC" maxlength="6" inputmode="numeric" oninput="validateEmpField(this,'nl-statC')"><span class="emp-status empty" id="nl-statC">—</span></div>
+        </div>
+        <div class="field"><label>Observaciones</label><textarea id="nl-obs" rows="2" placeholder="Motivo o descripción"></textarea></div>
+        <div style="display:flex; gap:10px; margin-top:4px;">
+          <button class="btn-sm" onclick="toggleNuevoLapiz()">Cancelar</button>
+          <button class="btn-sm accent" onclick="enviarNuevoLapiz()" style="flex:1; padding:8px;">Enviar para validación</button>
+        </div>
+      </div>
+
+      <div class="sticky-bar">
+        <button class="btn-primary" id="btn-enviar" onclick="enviarReporte()">Enviar reporte del mes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PANTALLA: ADMIN
+════════════════════════════════════════ -->
+<div class="screen" id="screen-admin">
+  <div class="app">
+    <div style="margin: 24px 0 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+      <div>
+        <div style="font-size:22px; font-weight:700;">Panel de administración</div>
+        <div style="font-size:13px; color:var(--text-muted);" id="admin-ciclo-lbl">Cargando...</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-sm" onclick="exportarExcel()">⬇ Exportar Excel</button>
+        <button class="btn-sm accent" onclick="showModal('ciclo')">Gestionar ciclo</button>
+      </div>
+    </div>
+
+    <div class="metrics" id="admin-metrics">
+      <div class="metric"><div class="metric-val" id="m-total">—</div><div class="metric-lbl">Lápices totales</div></div>
+      <div class="metric green"><div class="metric-val" id="m-ok">—</div><div class="metric-lbl">Servicios completos</div></div>
+      <div class="metric red"><div class="metric-val" id="m-pend">—</div><div class="metric-lbl">Sin reportar</div></div>
+      <div class="metric warn"><div class="metric-val" id="m-err">—</div><div class="metric-lbl">Con incidencias</div></div>
+    </div>
+
+    <div class="progress-bar" style="margin-bottom:6px;"><div class="progress-fill" id="admin-progress" style="width:0%"></div></div>
+    <div style="font-size:12px; color:var(--text-muted); margin-bottom:20px;" id="admin-progress-lbl">Avance del ciclo</div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('pendientes')">Pendientes de validar</button>
+      <button class="tab" onclick="switchTab('incidencias')">Incidencias</button>
+      <button class="tab" onclick="switchTab('semaforo')">Semáforo</button>
+      <button class="tab" onclick="switchTab('maestro')">Maestro</button>
+      <button class="tab" onclick="switchTab('empleados')">Empleados</button>
+    </div>
+
+    <!-- TAB: PENDIENTES -->
+    <div class="tab-content active" id="tab-pendientes">
+      <div id="pendientes-list">
+        <div class="empty"><div class="empty-icon">✅</div><p>No hay lápices pendientes de validar</p></div>
+      </div>
+    </div>
+
+    <!-- TAB: INCIDENCIAS -->
+    <div class="tab-content" id="tab-incidencias">
+      <div id="incidencias-list">
+        <div class="empty"><div class="empty-icon">✅</div><p>No hay incidencias este ciclo</p></div>
+      </div>
+    </div>
+
+    <!-- TAB: SEMÁFORO -->
+    <div class="tab-content" id="tab-semaforo">
+      <div style="margin-bottom:12px;">
+        <input class="search-input" type="text" placeholder="Buscar servicio..." id="search-svc" oninput="filterServicios(this.value)">
+      </div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <div class="tbl-wrap">
+          <table id="semaforo-table">
+            <thead><tr><th>Estado</th><th>Servicio</th><th>Inmueble</th><th>Entidad</th><th>Lápices</th><th>Último reporte</th></tr></thead>
+            <tbody id="semaforo-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: MAESTRO -->
+    <div class="tab-content" id="tab-maestro">
+      <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+        <input class="search-input" type="text" placeholder="Buscar matrícula o servicio..." id="search-maestro" oninput="filterMaestro(this.value)" style="flex:1; min-width:180px;">
+        <button class="btn-sm accent" onclick="showModal('nuevo-lapiz-admin')">+ Agregar lápiz</button>
+      </div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Matrícula</th><th>Servicio</th><th>Cargadores</th><th>Cartuchos</th><th>Emp. A</th><th>Emp. B</th><th>Emp. C</th><th>Estatus</th><th></th></tr></thead>
+            <tbody id="maestro-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: EMPLEADOS -->
+    <div class="tab-content" id="tab-empleados">
+      <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+        <input class="search-input" type="text" placeholder="Buscar empleado..." id="search-emp" oninput="filterEmpleados(this.value)" style="flex:1; min-width:180px;">
+        <button class="btn-sm accent" onclick="showModal('nuevo-empleado')">+ Agregar empleado</button>
+      </div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Número</th><th>Nombre</th><th>Servicio</th><th>Rol</th><th>Activo</th><th></th></tr></thead>
+            <tbody id="empleados-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// CONFIG — Cambia esta URL por la de tu Apps Script desplegado
+// ════════════════════════════════════════
+const API_URL = 'https://script.google.com/macros/s/AKfycbw7X0V1Z0OudLtvZ3DYGg6ORHuSgz1K-09onxk9K4TxZ0GOD5zymHhQX4beE3056hgC/exec';
+const MAT_REGEX = /^LAP-\d{5}$/;
+
+// ════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════
+let state = {
+  usuario: null,
+  cicloActivo: null,
+  lapices: [],
+  cambios: {},
+  adminData: null,
+  allServicios: [],
+  allMaestro: [],
+  allEmpleados: []
+};
+
+// ════════════════════════════════════════
+// API HELPER
+// ════════════════════════════════════════
+async function api(action, params = {}) {
+  try {
+    const res = await fetch(API_URL + '?action=' + action + '&' + new URLSearchParams(params));
+    const data = await res.json();
+    return data;
+  } catch(e) {
+    return { ok: false, error: 'Error de conexión. Intenta de nuevo.' };
+  }
+}
+
+async function apiPost(action, body = {}) {
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action, ...body })
+    });
+    const data = await res.json();
+    return data;
+  } catch(e) {
+    return { ok: false, error: 'Error de conexión.' };
+  }
+}
+
+// ════════════════════════════════════════
+// DEMO MODE (sin API real conectada)
+// ════════════════════════════════════════
+const DEMO_MODE = API_URL === 'TU_APPS_SCRIPT_URL_AQUI';
+
+const DEMO_DATA = {
+  usuarios: [
+    { numero: '12345', nombre: 'Ana García', rol: 'admin', servicio: 'Administración', servicioId: '0' },
+    { numero: '30821', nombre: 'Luis Martínez', rol: 'usuario', servicio: 'Servicio Centro Norte', servicioId: 'S01' },
+    { numero: '41203', nombre: 'María López', rol: 'usuario', servicio: 'Servicio Sur', servicioId: 'S02' },
+  ],
+  ciclo: { id: 'C2406', mes: 'Junio', anio: '2024', estatus: 'activo', fechaApertura: '2024-06-01' },
+  lapices: {
+    'S01': [
+      { id: 'L001', matricula: 'LAP-00891', cargadores: 1, cartuchos: 2, empleadoA: '30821', empleadoB: '', empleadoC: '', observaciones: '', estatus: 'activo' },
+      { id: 'L002', matricula: 'LAP-00892', cargadores: 0, cartuchos: 1, empleadoA: '41203', empleadoB: '', empleadoC: '', observaciones: '', estatus: 'activo' },
+      { id: 'L003', matricula: 'LAP-00893', cargadores: 2, cartuchos: 2, empleadoA: '30821', empleadoB: '41203', empleadoC: '', observaciones: '', estatus: 'activo' },
+      { id: 'L004', matricula: 'LAP-00894', cargadores: 1, cartuchos: 0, empleadoA: '', empleadoB: '', empleadoC: '', observaciones: 'Sin asignar', estatus: 'activo' },
+    ],
+    'S02': [
+      { id: 'L010', matricula: 'LAP-01001', cargadores: 1, cartuchos: 1, empleadoA: '41203', empleadoB: '', empleadoC: '', observaciones: '', estatus: 'activo' },
+    ]
+  },
+  adminData: {
+    totalLapices: 2100, serviciosOk: 142, serviciosPendientes: 12, serviciosError: 7,
+    pendientes: [
+      { id: 'P001', matricula: 'LAP-02201', cargadores: 1, cartuchos: 1, empleadoA: '30821', empleadoB: '', empleadoC: '', observaciones: 'Encontrado en bodega', servicio: 'Servicio Oriente', servicioId: 'S05', empleadoReporto: '30821' }
+    ],
+    lapicesConError: [
+      { id: 'L099', matricula: 'LAP-00142', servicio: 'Servicio 08', empleadoA: '99999', estatus: 'activo' }
+    ],
+    servicios: [
+      { id:'S01', nombre:'Servicio Centro Norte', inmueble:'Inmueble A', entidad:'CDMX', alcaldia:'Cuauhtémoc', lapices:14, estatus:'ok', ultimoReporte:'14 jun' },
+      { id:'S02', nombre:'Servicio Sur', inmueble:'Inmueble B', entidad:'CDMX', alcaldia:'Tlalpan', lapices:8, estatus:'pendiente', ultimoReporte:'—' },
+      { id:'S03', nombre:'Servicio Oriente', inmueble:'Inmueble C', entidad:'CDMX', alcaldia:'Iztapalapa', lapices:22, estatus:'error', ultimoReporte:'10 jun' },
+      { id:'S04', nombre:'Servicio Norte', inmueble:'Inmueble D', entidad:'EdoMex', alcaldia:'Tlalnepantla', lapices:6, estatus:'ok', ultimoReporte:'13 jun' },
+      { id:'S05', nombre:'Servicio Poniente', inmueble:'Inmueble E', entidad:'CDMX', alcaldia:'Álvaro Obregón', lapices:18, estatus:'pendiente', ultimoReporte:'—' },
+    ],
+    cicloActivo: { id:'C2406', mes:'Junio', anio:'2024' },
+    empleados: [
+      { numero:'12345', nombre:'Ana García', servicio:'Administración', servicioId:'0', rol:'admin', activo:'si' },
+      { numero:'30821', nombre:'Luis Martínez', servicio:'Servicio Centro Norte', servicioId:'S01', rol:'usuario', activo:'si' },
+      { numero:'41203', nombre:'María López', servicio:'Servicio Sur', servicioId:'S02', rol:'usuario', activo:'si' },
+      { numero:'55001', nombre:'Carlos Reyes', servicio:'Servicio Norte', servicioId:'S04', rol:'usuario', activo:'si' },
+    ]
+  }
+};
+
+async function demoApi(action, params) {
+  await new Promise(r => setTimeout(r, 500));
+  switch(action) {
+    case 'login': {
+      const u = DEMO_DATA.usuarios.find(u => u.numero === params.numero);
+      return u ? { ok: true, ...u } : { ok: false, error: 'Número de empleado no encontrado. (Demo: usa 12345, 30821 ó 41203)' };
+    }
+    case 'getCicloActivo': return { ok: true, ciclo: DEMO_DATA.ciclo };
+    case 'yaReporto': return { ok: true, reporto: false };
+    case 'getLapices': return { ok: true, lapices: DEMO_DATA.lapices[params.servicioId] || [] };
+    case 'validarEmpleado': {
+      const existe = DEMO_DATA.empleados ? DEMO_DATA.adminData.empleados.some(e => e.numero === params.numero && e.activo === 'si') : false;
+      return { ok: true, valido: existe, nombre: existe ? DEMO_DATA.adminData.empleados.find(e=>e.numero===params.numero)?.nombre : '' };
+    }
+    case 'guardarReporte': return { ok: true };
+    case 'agregarPendiente': return { ok: true };
+    case 'getAdmin': return { ok: true, ...DEMO_DATA.adminData };
+    case 'aprobarPendiente': return { ok: true };
+    case 'rechazarPendiente': return { ok: true };
+    case 'editarLapiz': return { ok: true };
+    case 'agregarLapizMaestro': return { ok: true };
+    case 'darDeBaja': return { ok: true };
+    case 'abrirCiclo': return { ok: true };
+    case 'cerrarCiclo': return { ok: true };
+    case 'exportarCiclo': return { ok: true, datos: [] };
+    case 'getEmpleados': return { ok: true, empleados: DEMO_DATA.adminData.empleados };
+    case 'agregarEmpleado': return { ok: true };
+    case 'desactivarEmpleado': return { ok: true };
+    default: return { ok: false, error: 'Acción no disponible en demo.' };
+  }
+}
+
+async function call(action, params = {}, post = false) {
+  if (DEMO_MODE) return demoApi(action, params);
+  return post ? apiPost(action, params) : api(action, params);
+}
+
+// ════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showToast(msg, dur = 3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function validateMatricula(input) {
+  input.classList.toggle('invalid', input.value && !MAT_REGEX.test(input.value));
+  input.classList.toggle('valid', MAT_REGEX.test(input.value));
+}
+
+const empCache = {};
+async function validateEmpField(input, statId) {
+  const val = input.value.trim();
+  const stat = document.getElementById(statId);
+  input.classList.remove('valid','invalid');
+  stat.className = 'emp-status empty';
+  stat.textContent = '—';
+  if (!val) return;
+  if (!/^\d{4,6}$/.test(val)) {
+    input.classList.add('invalid');
+    stat.className = 'emp-status err';
+    stat.textContent = 'Formato incorrecto';
+    return;
+  }
+  stat.textContent = 'Verificando...';
+  if (!(val in empCache)) {
+    const r = await call('validarEmpleado', { numero: val });
+    empCache[val] = r.ok ? r : { valido: false };
+  }
+  const result = empCache[val];
+  if (result.valido) {
+    input.classList.add('valid');
+    stat.className = 'emp-status ok';
+    stat.textContent = '✓ Válido';
+  } else {
+    input.classList.add('invalid');
+    stat.className = 'emp-status err';
+    stat.textContent = '✗ No existe';
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  const tabs = ['pendientes','incidencias','semaforo','maestro','empleados'];
+  const idx = tabs.indexOf(name);
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+// ════════════════════════════════════════
+// LOGIN
+// ════════════════════════════════════════
+document.getElementById('login-num').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+async function doLogin() {
+  const num = document.getElementById('login-num').value.trim();
+  const errEl = document.getElementById('login-error');
+  const btn = document.getElementById('btn-login');
+  errEl.textContent = '';
+  if (!/^\d{4,6}$/.test(num)) { errEl.textContent = 'Ingresa un número de 4 a 6 dígitos.'; return; }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Verificando...';
+  const r = await call('login', { numero: num });
+  btn.disabled = false;
+  btn.textContent = 'Entrar';
+  if (!r.ok) { errEl.textContent = r.error; document.getElementById('login-num').classList.add('error'); return; }
+  document.getElementById('login-num').classList.remove('error');
+  state.usuario = r;
+  document.getElementById('topbar').classList.remove('hidden');
+  document.getElementById('tb-user').textContent = r.nombre + ' · ' + r.numero;
+  loadCiclo();
+  if (r.rol === 'admin') loadAdminScreen();
+  else loadServicioScreen();
+}
+
+function doLogout() {
+  state = { usuario:null, cicloActivo:null, lapices:[], cambios:{}, adminData:null, allServicios:[], allMaestro:[], allEmpleados:[] };
+  Object.keys(empCache).forEach(k => delete empCache[k]);
+  document.getElementById('topbar').classList.add('hidden');
+  document.getElementById('login-num').value = '';
+  showScreen('screen-login');
+}
+
+async function loadCiclo() {
+  const r = await call('getCicloActivo');
+  if (r.ok) {
+    state.cicloActivo = r.ciclo;
+    document.getElementById('tb-cycle').textContent = 'Ciclo ' + r.ciclo.mes + ' ' + r.ciclo.anio;
+  } else {
+    document.getElementById('tb-cycle').textContent = 'Sin ciclo activo';
+  }
+}
+
+// ════════════════════════════════════════
+// VISTA SERVICIO
+// ════════════════════════════════════════
+async function loadServicioScreen() {
+  showScreen('screen-servicio');
+  const u = state.usuario;
+  document.getElementById('svc-name').textContent = u.servicio;
+  document.getElementById('svc-meta').textContent = 'Empleado: ' + u.numero;
+  const cicloR = await call('getCicloActivo');
+  if (cicloR.ok) document.getElementById('svc-cycle').textContent = 'Ciclo ' + cicloR.ciclo.mes + ' ' + cicloR.ciclo.anio;
+  else { document.getElementById('svc-cycle').textContent = 'Sin ciclo activo'; }
+
+  const yaR = await call('yaReporto', { servicioId: u.servicioId });
+  if (yaR.ok && yaR.reporto) {
+    document.getElementById('ya-reporto-msg').classList.remove('hidden');
+    document.getElementById('reporte-form').classList.add('hidden');
+    return;
+  }
+
+  const r = await call('getLapices', { servicioId: u.servicioId });
+  if (!r.ok) { showToast('Error al cargar lápices: ' + r.error); return; }
+  state.lapices = r.lapices;
+  state.cambios = {};
+  renderLapices();
+}
+
+function renderLapices() {
+  const container = document.getElementById('lapices-container');
+  const lapices = state.lapices;
+  if (!lapices.length) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">📋</div><p>No tienes lápices asignados este ciclo.</p></div>';
+    return;
+  }
+  container.innerHTML = lapices.map((l,i) => `
+    <div class="lapiz-item" id="li-${l.id}">
+      <div class="lapiz-header" onclick="toggleLapiz('${l.id}')">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="lapiz-mat">${l.matricula}</span>
+            <span id="badge-${l.id}" class="badge badge-pending" style="display:none;">modificado</span>
+            <span id="badge-baja-${l.id}" class="badge badge-err" style="display:none;">baja/extravío</span>
+          </div>
+          <div class="lapiz-meta">Cargadores: ${l.cargadores} · Cartuchos: ${l.cartuchos}${l.empleadoA?' · Emp. A: '+l.empleadoA:''}</div>
+        </div>
+        <svg class="chevron" id="chev-${l.id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+      <div class="lapiz-body" id="lb-${l.id}">
+        <div class="field-row">
+          <div class="field"><label>Cargadores</label><input type="number" min="0" value="${l.cargadores}" onchange="markCambio('${l.id}','cargadores',this.value)"></div>
+          <div class="field"><label>Cartuchos</label><input type="number" min="0" value="${l.cartuchos}" onchange="markCambio('${l.id}','cartuchos',this.value)"></div>
+        </div>
+        <div class="section-lbl">Empleados responsables</div>
+        <div class="field"><label>Empleado A</label>
+          <div class="emp-wrap"><input type="text" value="${l.empleadoA||''}" maxlength="6" inputmode="numeric" id="ea-${l.id}" oninput="validateEmpField(this,'es-A-${l.id}');markCambio('${l.id}','empleadoA',this.value)"><span class="emp-status ${l.empleadoA?'ok':'empty'}" id="es-A-${l.id}">${l.empleadoA?'✓ Válido':'—'}</span></div>
+        </div>
+        <div class="field"><label>Empleado B (opcional)</label>
+          <div class="emp-wrap"><input type="text" value="${l.empleadoB||''}" maxlength="6" inputmode="numeric" id="eb-${l.id}" oninput="validateEmpField(this,'es-B-${l.id}');markCambio('${l.id}','empleadoB',this.value)"><span class="emp-status ${l.empleadoB?'ok':'empty'}" id="es-B-${l.id}">${l.empleadoB?'✓ Válido':'—'}</span></div>
+        </div>
+        <div class="field"><label>Empleado C (opcional)</label>
+          <div class="emp-wrap"><input type="text" value="${l.empleadoC||''}" maxlength="6" inputmode="numeric" id="ec-${l.id}" oninput="validateEmpField(this,'es-C-${l.id}');markCambio('${l.id}','empleadoC',this.value)"><span class="emp-status ${l.empleadoC?'ok':'empty'}" id="es-C-${l.id}">${l.empleadoC?'✓ Válido':'—'}</span></div>
+        </div>
+        <div class="field"><label>Observaciones</label><textarea rows="2" onchange="markCambio('${l.id}','observaciones',this.value)">${l.observaciones||''}</textarea></div>
+        <div class="lapiz-actions">
+          <button class="btn-sm" onclick="resetLapiz('${l.id}')">Restablecer</button>
+          <button class="btn-sm danger" onclick="reportarBaja('${l.id}')">Reportar extravío / baja</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  updateProgress();
+}
+
+function toggleLapiz(id) {
+  const body = document.getElementById('lb-'+id);
+  const chev = document.getElementById('chev-'+id);
+  const open = body.classList.toggle('open');
+  chev.classList.toggle('open', open);
+}
+
+function markCambio(id, field, val) {
+  if (!state.cambios[id]) state.cambios[id] = { id, matricula: state.lapices.find(l=>l.id===id)?.matricula };
+  state.cambios[id][field] = val;
+  document.getElementById('badge-'+id).style.display = '';
+  document.getElementById('li-'+id).classList.add('changed');
+  updateProgress();
+}
+
+function resetLapiz(id) {
+  delete state.cambios[id];
+  const l = state.lapices.find(x=>x.id===id);
+  document.getElementById('badge-'+id).style.display = 'none';
+  document.getElementById('badge-baja-'+id).style.display = 'none';
+  document.getElementById('li-'+id).classList.remove('changed','baja');
+  document.getElementById('ea-'+id).value = l.empleadoA||'';
+  document.getElementById('eb-'+id).value = l.empleadoB||'';
+  document.getElementById('ec-'+id).value = l.empleadoC||'';
+  updateProgress();
+}
+
+function reportarBaja(id) {
+  showConfirm('¿Reportar extravío o baja?', '¿Deseas reportar este lápiz como extraviado o dado de baja? Quedará registrado como incidencia para el administrador.', () => {
+    if (!state.cambios[id]) state.cambios[id] = { id, matricula: state.lapices.find(l=>l.id===id)?.matricula };
+    state.cambios[id].estatus = 'baja';
+    state.cambios[id].tipocambio = 'baja';
+    document.getElementById('badge-baja-'+id).style.display = '';
+    document.getElementById('li-'+id).classList.add('baja');
+    updateProgress();
+    closeModal();
+  });
+}
+
+function updateProgress() {
+  const total = state.lapices.length;
+  const revisados = Object.keys(state.cambios).length;
+  const pct = total ? Math.round((revisados / total) * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-txt').textContent = revisados + ' de ' + total + ' actualizados';
+  document.getElementById('progress-pct').textContent = pct + '%';
+}
+
+function toggleNuevoLapiz() {
+  const form = document.getElementById('nuevo-lapiz-form');
+  form.classList.toggle('hidden');
+}
+
+async function enviarNuevoLapiz() {
+  const mat = document.getElementById('nl-mat').value.trim();
+  if (!MAT_REGEX.test(mat)) { showToast('Matrícula inválida. Usa el formato LAP-XXXXX'); return; }
+  const empA = document.getElementById('nl-empA').value.trim();
+  if (empA && !/^\d{4,6}$/.test(empA)) { showToast('Número de empleado A inválido'); return; }
+  const r = await call('agregarPendiente', {
+    matricula: mat,
+    cargadores: document.getElementById('nl-cargadores').value,
+    cartuchos: document.getElementById('nl-cartuchos').value,
+    empleadoA: empA,
+    empleadoB: document.getElementById('nl-empB').value.trim(),
+    empleadoC: document.getElementById('nl-empC').value.trim(),
+    observaciones: document.getElementById('nl-obs').value,
+    servicioId: state.usuario.servicioId,
+    servicio: state.usuario.servicio,
+    empleadoReporto: state.usuario.numero
+  }, true);
+  if (r.ok) {
+    showToast('Lápiz enviado — quedará pendiente de validación');
+    toggleNuevoLapiz();
+    document.getElementById('nl-mat').value = '';
+    document.getElementById('nl-obs').value = '';
+  } else {
+    showToast('Error: ' + r.error);
+  }
+}
+
+async function enviarReporte() {
+  const invalidos = document.querySelectorAll('.emp-status.err');
+  if (invalidos.length) { showToast('Corrige los empleados en rojo antes de enviar'); return; }
+  const btn = document.getElementById('btn-enviar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Enviando...';
+  const cambiosArr = state.lapices.map(l => ({
+    id: l.id,
+    matricula: l.matricula,
+    cargadores: document.querySelector(`#lb-${l.id} input[type=number]`)?.value ?? l.cargadores,
+    cartuchos: document.querySelectorAll(`#lb-${l.id} input[type=number]`)[1]?.value ?? l.cartuchos,
+    empleadoA: document.getElementById('ea-'+l.id)?.value ?? l.empleadoA,
+    empleadoB: document.getElementById('eb-'+l.id)?.value ?? l.empleadoB,
+    empleadoC: document.getElementById('ec-'+l.id)?.value ?? l.empleadoC,
+    observaciones: document.querySelector(`#lb-${l.id} textarea`)?.value ?? l.observaciones,
+    tipocambio: state.cambios[l.id]?.estatus === 'baja' ? 'baja' : 'actualizacion'
+  }));
+  const r = await call('guardarReporte', {
+    cambios: cambiosArr,
+    servicioId: state.usuario.servicioId,
+    empleadoReporto: state.usuario.numero
+  }, true);
+  btn.disabled = false;
+  btn.textContent = 'Enviar reporte del mes';
+  if (r.ok) {
+    document.getElementById('reporte-form').classList.add('hidden');
+    document.getElementById('ya-reporto-msg').classList.remove('hidden');
+    showToast('¡Reporte enviado correctamente!');
+  } else {
+    showToast('Error al enviar: ' + r.error);
+  }
+}
+
+// ════════════════════════════════════════
+// VISTA ADMIN
+// ════════════════════════════════════════
+async function loadAdminScreen() {
+  showScreen('screen-admin');
+  const r = await call('getAdmin', { numero: state.usuario.numero });
+  if (!r.ok) { showToast('Error: ' + r.error); return; }
+  state.adminData = r;
+  state.allServicios = r.servicios || [];
+  state.allMaestro = [];
+  state.allEmpleados = r.empleados || [];
+
+  document.getElementById('m-total').textContent = r.totalLapices;
+  document.getElementById('m-ok').textContent = r.serviciosOk;
+  document.getElementById('m-pend').textContent = r.serviciosPendientes;
+  document.getElementById('m-err').textContent = r.serviciosError;
+
+  const total = r.serviciosOk + r.serviciosPendientes + r.serviciosError;
+  const pct = total ? Math.round((r.serviciosOk / total) * 100) : 0;
+  document.getElementById('admin-progress').style.width = pct + '%';
+  document.getElementById('admin-progress-lbl').textContent = pct + '% de servicios han reportado · Ciclo ' + (r.cicloActivo ? r.cicloActivo.mes + ' ' + r.cicloActivo.anio : 'sin ciclo');
+  document.getElementById('admin-ciclo-lbl').textContent = r.cicloActivo ? 'Ciclo activo: ' + r.cicloActivo.mes + ' ' + r.cicloActivo.anio : 'Sin ciclo activo';
+
+  renderPendientes(r.pendientes || []);
+  renderIncidencias(r.lapicesConError || []);
+  renderSemaforo(state.allServicios);
+  renderMaestroTable([]);
+  renderEmpleadosTable(state.allEmpleados);
+  loadEmpleadosAdmin();
+}
+
+async function loadEmpleadosAdmin() {
+  const r = await call('getEmpleados', { numero: state.usuario.numero });
+  if (r.ok) { state.allEmpleados = r.empleados; renderEmpleadosTable(state.allEmpleados); }
+}
+
+function renderPendientes(pendientes) {
+  const el = document.getElementById('pendientes-list');
+  if (!pendientes.length) { el.innerHTML = '<div class="empty"><div class="empty-icon">✅</div><p>No hay lápices pendientes de validar</p></div>'; return; }
+  el.innerHTML = pendientes.map(p => `
+    <div class="card">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:14px;font-weight:700;font-family:monospace;">${p.matricula}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${p.servicio} · Reportó: ${p.empleadoReporto}</div>
+          <div style="font-size:12px;margin-top:6px;">Cargadores: ${p.cargadores} · Cartuchos: ${p.cartuchos} · Emp. A: ${p.empleadoA||'—'}</div>
+          ${p.observaciones?`<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${p.observaciones}</div>`:''}
+        </div>
+        <div style="display:flex;gap:8px;flex-shrink:0;">
+          <button class="btn-sm accent" onclick="aprobarPendiente('${p.id}',this)">✓ Aprobar</button>
+          <button class="btn-sm danger" onclick="rechazarPendienteModal('${p.id}')">✗ Rechazar</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function aprobarPendiente(id, btn) {
+  btn.disabled = true; btn.textContent = '...';
+  const r = await call('aprobarPendiente', { id }, true);
+  if (r.ok) { showToast('Lápiz aprobado y agregado al maestro'); loadAdminScreen(); }
+  else { showToast('Error: ' + r.error); btn.disabled=false; btn.textContent='✓ Aprobar'; }
+}
+
+function rechazarPendienteModal(id) {
+  showModal('rechazar', id);
+}
+
+function renderIncidencias(lapices) {
+  const el = document.getElementById('incidencias-list');
+  if (!lapices.length) { el.innerHTML = '<div class="empty"><div class="empty-icon">✅</div><p>No hay incidencias este ciclo</p></div>'; return; }
+  el.innerHTML = `<div class="card" style="padding:0;overflow:hidden;"><div class="tbl-wrap"><table><thead><tr><th>Matrícula</th><th>Servicio</th><th>Emp. A</th><th>Incidencia</th><th></th></tr></thead><tbody>${
+    lapices.map(l => `<tr><td class="mono">${l.matricula}</td><td>${l.servicio}</td><td class="mono">${l.empleadoA||'—'}</td><td><span class="badge badge-err">Empleado inválido</span></td><td><button class="btn-sm" onclick="showModal('editar-lapiz','${l.id}')">Corregir</button></td></tr>`).join('')
+  }</tbody></table></div></div>`;
+}
+
+function renderSemaforo(servicios) {
+  const tbody = document.getElementById('semaforo-body');
+  if (!servicios.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Sin datos</td></tr>'; return; }
+  tbody.innerHTML = servicios.map(s => {
+    const dot = s.estatus==='ok'?'dot-green':s.estatus==='error'?'dot-amber':'dot-red';
+    const badge = s.estatus==='ok'?'badge-ok':s.estatus==='error'?'badge-warn':'badge-err';
+    const lbl = s.estatus==='ok'?'Completo':s.estatus==='error'?'Con error':'Pendiente';
+    return `<tr><td><span class="badge ${badge}"><span class="dot ${dot}"></span>${lbl}</span></td><td>${s.nombre}</td><td>${s.inmueble||'—'}</td><td>${s.entidad||'—'}</td><td>${s.lapices||'—'}</td><td>${s.ultimoReporte||'—'}</td></tr>`;
+  }).join('');
+}
+
+function filterServicios(q) {
+  const filtered = state.allServicios.filter(s => s.nombre.toLowerCase().includes(q.toLowerCase()) || (s.inmueble||'').toLowerCase().includes(q.toLowerCase()));
+  renderSemaforo(filtered);
+}
+
+function renderMaestroTable(lapices) {
+  const tbody = document.getElementById('maestro-body');
+  if (!lapices.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:20px;">Ingresa una búsqueda para ver lápices</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = lapices.map(l => `
+    <tr>
+      <td class="mono">${l.matricula}</td><td>${l.servicio}</td><td>${l.cargadores}</td><td>${l.cartuchos}</td>
+      <td class="mono">${l.empleadoA||'—'}</td><td class="mono">${l.empleadoB||'—'}</td><td class="mono">${l.empleadoC||'—'}</td>
+      <td><span class="badge ${l.estatus==='activo'?'badge-ok':'badge-err'}">${l.estatus}</span></td>
+      <td><button class="btn-sm" onclick="showModal('editar-lapiz','${l.id}')">Editar</button></td>
+    </tr>
+  `).join('');
+}
+
+function filterMaestro(q) {
+  if (!q) { renderMaestroTable([]); return; }
+  const filtered = state.allMaestro.filter(l =>
+    l.matricula.toLowerCase().includes(q.toLowerCase()) || l.servicio.toLowerCase().includes(q.toLowerCase())
+  );
+  renderMaestroTable(filtered.slice(0,50));
+}
+
+function renderEmpleadosTable(emps) {
+  const tbody = document.getElementById('empleados-body');
+  if (!emps.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Sin empleados</td></tr>'; return; }
+  tbody.innerHTML = emps.map(e => `
+    <tr>
+      <td class="mono">${e.numero}</td><td>${e.nombre}</td><td>${e.servicio}</td>
+      <td><span class="badge ${e.rol==='admin'?'badge-info':'badge-pending'}">${e.rol}</span></td>
+      <td><span class="badge ${e.activo==='si'?'badge-ok':'badge-err'}">${e.activo==='si'?'Activo':'Inactivo'}</span></td>
+      <td>${e.activo==='si'?`<button class="btn-sm danger" onclick="desactivarEmpleado('${e.numero}')">Desactivar</button>`:'—'}</td>
+    </tr>
+  `).join('');
+}
+
+function filterEmpleados(q) {
+  const filtered = state.allEmpleados.filter(e =>
+    e.numero.includes(q) || e.nombre.toLowerCase().includes(q.toLowerCase()) || e.servicio.toLowerCase().includes(q.toLowerCase())
+  );
+  renderEmpleadosTable(filtered);
+}
+
+async function desactivarEmpleado(numero) {
+  showConfirm('Desactivar empleado', 'Esta persona ya no podrá entrar al sistema. ¿Confirmas?', async () => {
+    const r = await call('desactivarEmpleado', { numero }, true);
+    closeModal();
+    if (r.ok) { showToast('Empleado desactivado'); loadEmpleadosAdmin(); }
+    else showToast('Error: ' + r.error);
+  });
+}
+
+async function exportarExcel() {
+  showToast('Generando exportación...');
+  const r = await call('exportarCiclo', { numero: state.usuario.numero });
+  if (!r.ok) { showToast('Error al exportar'); return; }
+  const datos = r.datos;
+  if (!datos.length) { showToast('Sin datos para exportar en este ciclo'); return; }
+  const cols = ['matricula','cargadores','cartuchos','servicio','inmueble','entidad','alcaldia','empleadoA','empleadoB','empleadoC','observaciones','estatus','fechaReporte','reportadoPor'];
+  const headers = ['Matrícula','Cargadores','Cartuchos','Servicio','Inmueble','Entidad','Alcaldía/Municipio','Empleado A','Empleado B','Empleado C','Observaciones','Estatus','Fecha reporte','Reportado por'];
+  const rows = [headers, ...datos.map(d => cols.map(c => d[c] ?? ''))];
+  const csv = rows.map(r => r.map(c => '"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'control-lapices-' + (state.adminData?.cicloActivo?.mes||'ciclo') + '.csv';
+  a.click(); URL.revokeObjectURL(url);
+  showToast('Archivo descargado');
+}
+
+// ════════════════════════════════════════
+// MODAL SYSTEM
+// ════════════════════════════════════════
+function showModal(type, data) {
+  const overlay = document.getElementById('modal-overlay');
+  const title = document.getElementById('modal-title');
+  const body = document.getElementById('modal-body');
+  const actions = document.getElementById('modal-actions');
+  overlay.classList.remove('hidden');
+
+  if (type === 'rechazar') {
+    title.textContent = 'Rechazar lápiz';
+    body.innerHTML = '<div class="field"><label>Motivo del rechazo</label><textarea id="motivo-rechazo" rows="3" placeholder="Explica por qué se rechaza este lápiz..."></textarea></div>';
+    actions.innerHTML = `<button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-danger-confirm" onclick="doRechazar('${data}')">Rechazar</button>`;
+  } else if (type === 'ciclo') {
+    const ciclo = state.adminData?.cicloActivo;
+    title.textContent = 'Gestionar ciclo';
+    body.innerHTML = ciclo
+      ? `<div class="alert alert-info">Ciclo activo: <strong>${ciclo.mes} ${ciclo.anio}</strong></div><p style="font-size:13px;color:var(--text-muted);">Al cerrar el ciclo, los servicios ya no podrán enviar reportes hasta que abras uno nuevo.</p>`
+      : `<div class="field"><label>Mes</label><input type="text" id="ciclo-mes" placeholder="Julio"></div><div class="field"><label>Año</label><input type="number" id="ciclo-anio" value="${new Date().getFullYear()}"></div>`;
+    actions.innerHTML = ciclo
+      ? `<button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-danger-confirm" onclick="doCerrarCiclo()">Cerrar ciclo</button>`
+      : `<button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-confirm" onclick="doAbrirCiclo()">Abrir ciclo</button>`;
+  } else if (type === 'nuevo-lapiz-admin') {
+    title.textContent = 'Agregar lápiz al maestro';
+    body.innerHTML = `
+      <div class="field"><label>Matrícula</label><input type="text" id="adm-nl-mat" placeholder="LAP-00000" maxlength="9" oninput="validateMatricula(this)"></div>
+      <div class="field-row">
+        <div class="field"><label>Cargadores</label><input type="number" id="adm-nl-carg" min="0" value="0"></div>
+        <div class="field"><label>Cartuchos</label><input type="number" id="adm-nl-cart" min="0" value="0"></div>
+      </div>
+      <div class="field"><label>Servicio</label><input type="text" id="adm-nl-svc" placeholder="Nombre del servicio"></div>
+      <div class="field-row">
+        <div class="field"><label>Inmueble</label><input type="text" id="adm-nl-inm"></div>
+        <div class="field"><label>Entidad</label><input type="text" id="adm-nl-ent"></div>
+      </div>
+      <div class="field"><label>Alcaldía / municipio</label><input type="text" id="adm-nl-alc"></div>
+      <div class="field"><label>Empleado A</label><div class="emp-wrap"><input type="text" id="adm-nl-empA" maxlength="6" oninput="validateEmpField(this,'adm-nl-stA')"><span class="emp-status empty" id="adm-nl-stA">—</span></div></div>
+      <div class="field"><label>Observaciones</label><textarea id="adm-nl-obs" rows="2"></textarea></div>
+    `;
+    actions.innerHTML = `<button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-confirm" onclick="doAgregarLapizAdmin()">Guardar en maestro</button>`;
+  } else if (type === 'nuevo-empleado') {
+    title.textContent = 'Agregar empleado';
+    body.innerHTML = `
+      <div class="field"><label>Número de empleado</label><input type="text" id="ne-num" maxlength="6" inputmode="numeric"></div>
+      <div class="field"><label>Nombre completo</label><input type="text" id="ne-nom"></div>
+      <div class="field"><label>Servicio</label><input type="text" id="ne-svc"></div>
+      <div class="field"><label>Rol</label><select id="ne-rol"><option value="usuario">Usuario (servicio)</option><option value="admin">Administrador</option></select></div>
+    `;
+    actions.innerHTML = `<button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-confirm" onclick="doAgregarEmpleado()">Guardar</button>`;
+  }
+}
+
+function showConfirm(title, msg, onConfirm) {
+  const overlay = document.getElementById('modal-overlay');
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = `<p style="font-size:14px;color:var(--text-muted);">${msg}</p>`;
+  document.getElementById('modal-actions').innerHTML = `<button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-confirm" id="confirm-ok">Confirmar</button>`;
+  overlay.classList.remove('hidden');
+  document.getElementById('confirm-ok').onclick = onConfirm;
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+document.getElementById('modal-overlay').addEventListener('click', e => { if(e.target === e.currentTarget) closeModal(); });
+
+async function doRechazar(id) {
+  const motivo = document.getElementById('motivo-rechazo').value.trim();
+  if (!motivo) { showToast('Escribe el motivo del rechazo'); return; }
+  const r = await call('rechazarPendiente', { id, motivo }, true);
+  closeModal();
+  if (r.ok) { showToast('Lápiz rechazado'); loadAdminScreen(); }
+  else showToast('Error: ' + r.error);
+}
+
+async function doAbrirCiclo() {
+  const mes = document.getElementById('ciclo-mes')?.value.trim();
+  const anio = document.getElementById('ciclo-anio')?.value;
+  if (!mes) { showToast('Ingresa el nombre del mes'); return; }
+  const r = await call('abrirCiclo', { mes, anio }, true);
+  closeModal();
+  if (r.ok) { showToast('Ciclo abierto'); loadAdminScreen(); }
+  else showToast('Error: ' + r.error);
+}
+
+async function doCerrarCiclo() {
+  const r = await call('cerrarCiclo', {}, true);
+  closeModal();
+  if (r.ok) { showToast('Ciclo cerrado'); loadAdminScreen(); }
+  else showToast('Error: ' + r.error);
+}
+
+async function doAgregarLapizAdmin() {
+  const mat = document.getElementById('adm-nl-mat').value.trim();
+  if (!MAT_REGEX.test(mat)) { showToast('Matrícula inválida'); return; }
+  const r = await call('agregarLapizMaestro', {
+    matricula: mat,
+    cargadores: document.getElementById('adm-nl-carg').value,
+    cartuchos: document.getElementById('adm-nl-cart').value,
+    servicio: document.getElementById('adm-nl-svc').value,
+    inmueble: document.getElementById('adm-nl-inm').value,
+    entidad: document.getElementById('adm-nl-ent').value,
+    alcaldia: document.getElementById('adm-nl-alc').value,
+    empleadoA: document.getElementById('adm-nl-empA').value.trim(),
+    observaciones: document.getElementById('adm-nl-obs').value,
+    servicioId: ''
+  }, true);
+  closeModal();
+  if (r.ok) { showToast('Lápiz agregado al maestro'); loadAdminScreen(); }
+  else showToast('Error: ' + r.error);
+}
+
+async function doAgregarEmpleado() {
+  const num = document.getElementById('ne-num').value.trim();
+  const nom = document.getElementById('ne-nom').value.trim();
+  if (!/^\d{4,6}$/.test(num)) { showToast('Número inválido (4-6 dígitos)'); return; }
+  if (!nom) { showToast('Ingresa el nombre'); return; }
+  const r = await call('agregarEmpleado', {
+    numero: num, nombre: nom,
+    servicio: document.getElementById('ne-svc').value,
+    rol: document.getElementById('ne-rol').value,
+    servicioId: ''
+  }, true);
+  closeModal();
+  if (r.ok) { showToast('Empleado agregado'); loadEmpleadosAdmin(); }
+  else showToast('Error: ' + r.error);
+}
+
+// ════════════════════════════════════════
+// DEMO BANNER
+// ════════════════════════════════════════
+if (DEMO_MODE) {
+  const banner = document.createElement('div');
+  banner.style.cssText = 'background:#1A5276;color:#fff;font-size:12px;text-align:center;padding:7px;font-weight:600;letter-spacing:0.02em;';
+  banner.textContent = '⚡ MODO DEMO — Los datos son de ejemplo. Usa número 12345 (admin) · 30821 · 41203 (servicios)';
+  document.body.prepend(banner);
+}
+</script>
+</body>
+</html>
